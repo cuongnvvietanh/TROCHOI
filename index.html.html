@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đấu Trường Xác Suất</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #0f172a; color: white; margin: 0; padding: 20px; text-align: center; }
+        h1 { color: #38bdf8; }
+        .energy-bar-container { width: 80%; margin: 20px auto; background: #334155; border-radius: 20px; height: 30px; overflow: hidden; position: relative; border: 2px solid #475569; }
+        .energy-bar { height: 100%; width: 0%; background: #ef4444; transition: width 0.5s ease, background-color 0.5s ease; }
+        .energy-text { position: absolute; top: 0; left: 0; width: 100%; line-height: 30px; font-weight: bold; text-shadow: 1px 1px 2px black; }
+        .controls { display: flex; justify-content: center; gap: 15px; flex-wrap: wrap; margin-bottom: 20px; }
+        .group-card { background: #1e293b; padding: 15px; border-radius: 10px; border-top: 4px solid; width: 150px; }
+        .btn { padding: 8px 12px; margin: 5px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .btn:hover { opacity: 0.8; }
+        .btn-big { background: #eab308; color: black; padding: 15px 30px; font-size: 18px; width: 100%; max-width: 400px; margin: 20px auto; display: block; border-radius: 30px; box-shadow: 0 0 15px rgba(234, 179, 8, 0.5); }
+        .chart-container { width: 90%; max-width: 1000px; margin: auto; background: white; border-radius: 10px; padding: 10px; }
+    </style>
+</head>
+<body>
+
+    <h1>ĐẤU TRƯỜNG XÁC SUẤT: HÀNH TRÌNH BIG DATA</h1>
+    
+    <div class="energy-bar-container">
+        <div id="energy-bar" class="energy-bar"></div>
+        <div id="energy-text" class="energy-text">Dữ liệu nhiễu - Rủi ro cao! (0 lần tung)</div>
+    </div>
+
+    <div class="controls" id="group-controls">
+        </div>
+
+    <button class="btn btn-big" onclick="flipAll(100)">CÚ HUÝCH TỔNG LỰC (+100 LẦN TẤT CẢ)</button>
+
+    <div class="chart-container">
+        <canvas id="probChart"></canvas>
+    </div>
+
+    <script>
+        const colors = ['#ef4444', '#eab308', '#f97316', '#22c55e'];
+        let groups = [
+            { id: 1, name: 'Nhóm 1', flips: 0, heads: 0, data: [] },
+            { id: 2, name: 'Nhóm 2', flips: 0, heads: 0, data: [] },
+            { id: 3, name: 'Nhóm 3', flips: 0, heads: 0, data: [] },
+            { id: 4, name: 'Nhóm 4', flips: 0, heads: 0, data: [] }
+        ];
+        let totalFlips = 0;
+        let totalHeads = 0;
+        let totalData = [];
+        let labels = [];
+
+        // Khởi tạo các nút bấm
+        const controlsDiv = document.getElementById('group-controls');
+        groups.forEach((g, i) => {
+            const card = document.createElement('div');
+            card.className = 'group-card';
+            card.style.borderColor = colors[i];
+            card.innerHTML = `
+                <h3 style="color:${colors[i]}; margin-top:0">${g.name}</h3>
+                <p id="stats-${i}">Sấp: 0 / 0<br>0%</p>
+                <button class="btn" style="background:${colors[i]}; color:white" onclick="flipGroup(${i}, 10)">+10 lần</button>
+                <button class="btn" style="background:${colors[i]}; color:white" onclick="flipGroup(${i}, 50)">+50 lần</button>
+            `;
+            controlsDiv.appendChild(card);
+        });
+
+        // Khởi tạo Biểu đồ
+        const ctx = document.getElementById('probChart').getContext('2d');
+        const chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    { label: 'Nhóm 1', borderColor: colors[0], data: groups[0].data, borderWidth: 1, pointRadius: 0 },
+                    { label: 'Nhóm 2', borderColor: colors[1], data: groups[1].data, borderWidth: 1, pointRadius: 0 },
+                    { label: 'Nhóm 3', borderColor: colors[2], data: groups[2].data, borderWidth: 1, pointRadius: 0 },
+                    { label: 'Nhóm 4', borderColor: colors[3], data: groups[3].data, borderWidth: 1, pointRadius: 0 },
+                    { label: 'TỔNG LỚP (Big Data)', borderColor: '#000000', data: totalData, borderWidth: 4, pointRadius: 0 },
+                    { label: 'Lý thuyết (50%)', borderColor: '#06b6d4', borderDash: [5, 5], data: [], borderWidth: 2, pointRadius: 0 }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: { y: { min: 0, max: 1, ticks: { callback: v => (v * 100) + '%' } } },
+                animation: false
+            }
+        });
+
+        function doFlips(times) {
+            let heads = 0;
+            for (let i = 0; i < times; i++) { if (Math.random() < 0.5) heads++; }
+            return heads;
+        }
+
+        function updateUI() {
+            let currentMaxFlips = Math.max(...groups.map(g => g.flips), totalFlips);
+            
+            // Cập nhật Nhóm
+            groups.forEach((g, i) => {
+                let p = g.flips === 0 ? 0 : (g.heads / g.flips);
+                document.getElementById(`stats-${i}`).innerHTML = `Sấp: ${g.heads} / ${g.flips}<br><b>${(p*100).toFixed(1)}%</b>`;
+                if(g.flips > 0 && g.data.length < currentMaxFlips) g.data.push(p);
+            });
+
+            // Cập nhật Tổng
+            let pTotal = totalFlips === 0 ? 0 : (totalHeads / totalFlips);
+            if(totalFlips > 0) totalData.push(pTotal);
+            chart.data.datasets[5].data = Array(totalData.length).fill(0.5);
+            labels.push(totalFlips);
+            chart.update();
+
+            // Cập nhật Thanh năng lượng
+            const bar = document.getElementById('energy-bar');
+            const text = document.getElementById('energy-text');
+            let percent = Math.min((totalFlips / 2000) * 100, 100);
+            bar.style.width = percent + '%';
+            
+            if (totalFlips < 500) {
+                bar.style.backgroundColor = '#ef4444';
+                text.innerText = `Dữ liệu nhiễu - Rủi ro cao! (${totalFlips} lần)`;
+            } else if (totalFlips < 2000) {
+                bar.style.backgroundColor = '#eab308';
+                text.innerText = `Đang hội tụ... (${totalFlips} lần)`;
+            } else {
+                bar.style.backgroundColor = '#22c55e';
+                text.innerText = `BÙNG NỔ BIG DATA - ĐỊNH LUẬT SỐ LỚN ĐƯỢC KÍCH HOẠT! (${totalFlips} lần)`;
+                text.style.color = 'white';
+            }
+        }
+
+        function flipGroup(index, times) {
+            let h = doFlips(times);
+            groups[index].flips += times;
+            groups[index].heads += h;
+            totalFlips += times;
+            totalHeads += h;
+            updateUI();
+        }
+
+        function flipAll(times) {
+            groups.forEach(g => {
+                let h = doFlips(times);
+                g.flips += times;
+                g.heads += h;
+                totalHeads += h;
+            });
+            totalFlips += (times * 4);
+            updateUI();
+        }
+    </script>
+</body>
+</html>
